@@ -37,7 +37,8 @@ save backups when reviewing cleanup candidates.
 - Format TypeScript and tooling configuration with `npm run format`; oxlint checks
   all JavaScript and TypeScript during `npm run check`.
 - Put translated catalogs in `assets/js/translations/`.
-- Use catalog keys for player-facing text and preserve every `{placeholder}`.
+- Use catalog keys for player-facing text and preserve each placeholder and its
+  format. Use `{value:percent}` for numeric percentage points such as `75`.
 - Add or update focused tests in `tests/` for behavior changes.
 
 Please keep pull requests focused and explain player-visible behavior, compatibility

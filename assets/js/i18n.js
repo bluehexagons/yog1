@@ -51,7 +51,7 @@
     "session.hardest": "hardest",
     "timer.seconds": "{seconds} s",
     "history.empty": "No saved problems yet.",
-    "history.page": "Page {page} of {pages} · {count}/{limit} saved",
+    "history.page": "Page {page} of {pages} · Saved: {saved}",
     "history.correct": "Correct",
     "history.incorrect": "Incorrect",
     "history.round": "round {round}",
@@ -158,7 +158,7 @@
     "message.howToPlay": "How to play",
     "message.tutorial": "Change one number to 1.",
     "message.daily": "Daily puzzle",
-    "message.dailyBody": "One shared puzzle today.",
+    "message.dailyBody": "Everyone gets the same puzzle for this date.",
     "message.timed": "Timed",
     "message.timedBody": "Solve as many as you can in 60 seconds.",
     "message.endless": "Endless",
@@ -198,7 +198,7 @@
     "page.statsDifficulty": "Stats by mode",
     "page.problemHistory": "Problem history",
     "page.achievements": "Achievements",
-    "progress.custom": "{correct}/{goal} correct · accuracy {accuracy}% · goal {rate}%",
+    "progress.custom": "Correct: {answers} · accuracy: {accuracy:percent} · goal: {rate:percent}",
     "progress.chances": "Chances: {chances}",
     "achievement.first.name": "First 1",
     "achievement.first.description": "Solve one puzzle.",
@@ -224,7 +224,7 @@
     "custom.checkTargets": "Check the targets",
     "custom.checkTargetsBody": "The minimum cannot exceed the maximum.",
     "timed.complete": "Time is up",
-    "timed.result": "Solved {count} in 60 seconds.",
+    "timed.result": "Puzzles solved in 60 seconds: {count}.",
     "meta.description": "Balance integer equations by changing exactly one number into a 1.",
     "action.hintTitle": "Hint (H)",
     "modeDescription.tutorial": "A guided introduction to the one-change rule.",
@@ -236,7 +236,7 @@
     "custom.builder": "Build a custom game",
     "custom.builderBody": "Choose the rules, then start the run. A seed makes it reproducible.",
     "custom.won": "Custom game complete",
-    "custom.wonBody": "{correct}/{attempts} correct ({accuracy}%).",
+    "custom.wonBody": "Correct: {correct} of {attempts} · accuracy: {accuracy:percent}.",
     "daily.complete": "Daily complete",
     "daily.completeBody": "Attempts: {attempts} · hints: {hints}",
     "daily.revealed": "Daily solution revealed",
@@ -271,7 +271,7 @@
     "mode.adaptive": "Adaptive",
     "modeDescription.adaptive": "Difficulty follows your answers. Flow keeps familiar operations in rotation while hints and skips gently adjust the next puzzle.",
     "action.skip": "Skip puzzle",
-    "progress.adaptive": "Level: {level} · progress: {skill}%",
+    "progress.adaptive": "Level: {level} · progress: {skill:percent}",
     "adaptive.skipped": "Puzzle skipped",
     "adaptive.skippedBody": "Here’s the solution. Adaptive mode will choose a gentler next step.",
     "nav.learn": "Learn",
@@ -307,7 +307,7 @@
     "learning.seen": "Practiced",
     "learning.progress": "Progress",
     "learning.unaided": "Independent",
-    "learning.progressValue": "Progress: {progress}%",
+    "learning.progressValue": "Progress: {progress:percent}",
     "learning.recommendation": "Suggested next: {concept}",
     "hint.compare": "Compare the sides",
     "hint.compareBody": "Before the move: left {left}, right {right}. Their gap is {gap}.",
@@ -398,12 +398,35 @@
         return loading[code];
     }
 
+    const numberFormats = new Map();
+
+    function numericFormats() {
+        if (!numberFormats.has(locale)) {
+            const tag = localeOption(locale).tag;
+            numberFormats.set(locale, {
+                number: new Intl.NumberFormat(tag),
+                percent: new Intl.NumberFormat(tag, { style: 'percent' })
+            });
+        }
+        return numberFormats.get(locale);
+    }
+
+    function formatNumber(value) {
+        return numericFormats().number.format(value);
+    }
+
+    function formatPercent(value) {
+        return numericFormats().percent.format(value / 100);
+    }
+
     function t(key, values) {
         const template = (messages[locale] && messages[locale][key]) ||
             messages.en[key] || key;
-        return template.replace(/\{(\w+)\}/g, function (_, name) {
-            if (!values || values[name] === undefined) return '{' + name + '}';
-            const value = String(values[name]);
+        return template.replace(/\{(\w+)(:percent)?\}/g, function (placeholder, name, percent) {
+            if (!values || values[name] === undefined) return placeholder;
+            const raw = values[name];
+            let value = String(raw);
+            if (typeof raw === 'number') value = percent ? formatPercent(raw) : formatNumber(raw);
             return RTL_LOCALES.includes(locale) ? '\u2068' + value + '\u2069' : value;
         });
     }
@@ -484,6 +507,8 @@
         registerLocale: registerLocale,
         localeSource: localeSource,
         t: t,
+        formatNumber: formatNumber,
+        formatPercent: formatPercent,
         locales: messages,
         availableLocales: AVAILABLE_LOCALES,
         localeOptions: LOCALE_OPTIONS.map(function (item) {

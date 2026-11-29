@@ -70,8 +70,11 @@ assert.strictEqual(manifestLink.href, 'assets/manifests/manifest.zh.webmanifest'
 i18n.setLocale('ar');
 assert.strictEqual(i18n.getDirection(), 'rtl', 'Arabic selects right-to-left layout support');
 assert.strictEqual(i18n.t('sidebar.right'), 'اليمين', 'Arabic sidebar controls are available');
-assert(i18n.t('round.score', { target: 12, score: 8 }).includes('\u206812\u2069') &&
-    i18n.t('round.score', { target: 12, score: 8 }).includes('\u20688\u2069'),
+const arabicNumberFormat = new Intl.NumberFormat(i18n.getLanguageTag());
+const arabicScore = i18n.t('round.score', { target: 12, score: 8 });
+assert([12, 8].every(function (number) {
+    return arabicScore.includes('\u2068' + arabicNumberFormat.format(number) + '\u2069');
+}),
     'dynamic values are bidi-isolated in right-to-left prose');
 i18n.setLocale('bn');
 assert.strictEqual(i18n.t('action.check'), 'সমীকরণ পরীক্ষা করুন', 'Bengali controls are available');
@@ -148,10 +151,8 @@ for (const locale of i18n.availableLocales) {
     for (const key of Object.keys(i18n.locales.en)) {
         assert(typeof i18n.locales[locale][key] === 'string' && i18n.locales[locale][key].trim(),
             locale + ' provides nonempty text for ' + key);
-        const englishPlaceholders = Array.from(i18n.locales.en[key].matchAll(/\{(\w+)\}/g))
-            .map(function (match) { return match[1]; }).sort();
-        const localePlaceholders = Array.from(i18n.locales[locale][key].matchAll(/\{(\w+)\}/g))
-            .map(function (match) { return match[1]; }).sort();
+        const englishPlaceholders = (i18n.locales.en[key].match(/\{[^{}]+\}/g) || []).sort();
+        const localePlaceholders = (i18n.locales[locale][key].match(/\{[^{}]+\}/g) || []).sort();
         assert.deepStrictEqual(localePlaceholders, englishPlaceholders,
             locale + ' preserves placeholders for ' + key);
     }
@@ -168,6 +169,21 @@ for (const locale of i18n.availableLocales) {
         }
     }
 }
+
+const storedCompletion = { correct: 3, attempts: 4, accuracy: 75 };
+for (const id of ['tr', 'fr', 'bn', 'ar']) {
+    i18n.setLocale(id);
+    const tag = i18n.getLanguageTag();
+    const percent = new Intl.NumberFormat(tag, { style: 'percent' }).format(0.75);
+    assert.strictEqual(i18n.formatPercent(75), percent, id + ' formats standalone percentages');
+    assert(i18n.t('custom.wonBody', storedCompletion).includes(percent),
+        id + ' formats raw percentages in saved completion messages');
+    assert(i18n.t('round.number', { round: 1234 }).includes(new Intl.NumberFormat(tag).format(1234)),
+        id + ' formats numeric interpolation for the current language');
+    assert(i18n.t('share.dailyDefault', { date: '2026-11-29' }).includes('2026-11-29'),
+        id + ' preserves ISO dates passed as strings');
+}
+assert.deepStrictEqual(storedCompletion, { correct: 3, attempts: 4, accuracy: 75 });
 
 for (const phrase of ['practice weaknesses', 'rating was lowered', 'not counted', 'Native-speaker']) {
     assert.strictEqual(Object.values(i18n.locales.en).some(function (value) {

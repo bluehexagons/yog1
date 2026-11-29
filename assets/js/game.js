@@ -357,7 +357,7 @@
     }
 
     function renderCustomLength() {
-        ui.custom_length_value.textContent = t('custom.length', { count: ui.custom_length.value });
+        ui.custom_length_value.textContent = t('custom.length', { count: Number(ui.custom_length.value) });
     }
 
     function conceptLabel(id) {
@@ -750,9 +750,7 @@
     }
 
     function renderHintLabel() {
-        const numberFormat = new Intl.NumberFormat(i18n.getLanguageTag());
-        const step = numberFormat.format(Math.min(hintLevel + 1, 4));
-        ui.hint.textContent = t('action.hintStep', { progress: step + '/' + numberFormat.format(4) });
+        ui.hint.textContent = t('action.hintStep', { progress: formatRatio(Math.min(hintLevel + 1, 4), 4) });
     }
 
     function hintTargetDetail() {
@@ -1275,6 +1273,11 @@
         persistResume(mode === 'timed' ? selectedId : null);
     }
 
+    function formatRatio(count, total) {
+        const ratio = i18n.formatNumber(count) + '/' + i18n.formatNumber(total);
+        return i18n.getDirection() === 'rtl' ? '\u2066' + ratio + '\u2069' : ratio;
+    }
+
     function updateProgress() {
         ui.custom_progress.hidden =
             !['custom', 'endless', 'adaptive', 'daily', 'guided'].includes(mode);
@@ -1290,12 +1293,12 @@
             const accuracy = customRun.attempts
                 ? Math.round(customRun.correct / customRun.attempts * 100) : 0;
             ui.custom_progress.textContent = t('progress.custom', {
-                correct: customRun.correct, goal: activeCustomSettings.correct,
+                answers: formatRatio(customRun.correct, activeCustomSettings.correct),
                 accuracy: accuracy, rate: activeCustomSettings.rate
             });
         } else if (mode === 'endless') {
             ui.custom_progress.textContent = t('progress.chances', {
-                chances: session.lives + ' / 3'
+                chances: formatRatio(session.lives, 3)
             });
         } else if (mode === 'adaptive') {
             ui.custom_progress.textContent = t('progress.adaptive', {
@@ -1337,11 +1340,11 @@
             return group;
         }
         ui.session_summary_values.replaceChildren(
-            sessionStat(t('session.solved'), String(session.solved)),
-            sessionStat(t('session.accuracy'), accuracy + '%'),
+            sessionStat(t('session.solved'), i18n.formatNumber(session.solved)),
+            sessionStat(t('session.accuracy'), i18n.formatPercent(accuracy)),
             sessionStat(t('session.average'),
                 average === null ? '—' : t('timer.seconds', { seconds: average })),
-            sessionStat(t('session.hardest'), String(Math.round(session.hardest)))
+            sessionStat(t('session.hardest'), i18n.formatNumber(Math.round(session.hardest)))
         );
         updateProgress();
     }
@@ -1376,7 +1379,7 @@
         });
         if (!history.length) ui.history.appendChild(text('li', t('history.empty'), 'empty'));
         ui.history_page.textContent = t('history.page', {
-            page: historyPage + 1, pages: pages, count: history.length, limit: HISTORY_LIMIT
+            page: historyPage + 1, pages: pages, saved: formatRatio(history.length, HISTORY_LIMIT)
         });
         ui.history_prev.disabled = historyPage === 0;
         ui.history_next.disabled = historyPage + 1 >= pages;
@@ -1403,10 +1406,10 @@
             const name = text('th', item.name);
             name.scope = 'row';
             row.appendChild(name);
-            row.appendChild(text('td', stat.correct + '/' + stat.attempts));
-            row.appendChild(text('td', stat.attempts ? Math.round(stat.correct / stat.attempts * 100) + '%' : '—'));
-            row.appendChild(text('td', String(stat.bestStreak || 0)));
-            row.appendChild(text('td', stat.bestScore ? String(stat.bestScore) : '—'));
+            row.appendChild(text('td', formatRatio(stat.correct, stat.attempts)));
+            row.appendChild(text('td', stat.attempts ? i18n.formatPercent(stat.correct / stat.attempts * 100) : '—'));
+            row.appendChild(text('td', i18n.formatNumber(stat.bestStreak || 0)));
+            row.appendChild(text('td', stat.bestScore ? i18n.formatNumber(stat.bestScore) : '—'));
             const action = document.createElement('td');
             const reset = text('button', t('action.reset'), 'small-button');
             reset.type = 'button';
@@ -1433,9 +1436,9 @@
             name.scope = 'row';
             row.append(
                 name,
-                text('td', String(entry.seen)),
-                text('td', core.conceptProgress(entry) + '%'),
-                text('td', entry.unaided + '/' + entry.solved)
+                text('td', i18n.formatNumber(entry.seen)),
+                text('td', i18n.formatPercent(core.conceptProgress(entry))),
+                text('td', formatRatio(entry.unaided, entry.solved))
             );
             ui.learning_rows.appendChild(row);
         }

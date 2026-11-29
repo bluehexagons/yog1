@@ -214,7 +214,7 @@ assert(html.includes('<form id="practice_focus_form">') &&
 assert(html.includes('id="timer_label" role="timer"') &&
     game.includes('[30, 10, 5].includes(timeRemaining)'),
     'the timer has semantics and announces only useful countdown milestones');
-assert(game.includes("session.lives + ' / 3'") &&
+assert(game.includes('formatRatio(session.lives, 3)') &&
     game.includes("ui.custom_progress.setAttribute('aria-label'"),
     'lives and Daily progress have meaningful text alternatives instead of unexplained symbols');
 assert(html.includes('role="group" aria-labelledby="mode_group_learn"') &&
