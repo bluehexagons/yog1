@@ -119,10 +119,10 @@
                 <fieldset aria-describedby="custom_note">
                     <legend data-i18n="custom.operations">Operations</legend>
                     <div id="custom_operations"></div>
-                    <p id="custom_note" class="field-note" data-i18n="custom.note">Choose +, −, ×, ÷, or powers.</p>
+                    <p id="custom_note" class="field-note" data-i18n="custom.note">Include at least one of +, −, ×, ÷, or powers.</p>
                 </fieldset>
                 <div class="custom-fields">
-                    <label><span data-i18n="custom.length">Length</span>: <strong><span id="custom_length_value">5</span> <span data-i18n="custom.operationCount">operations</span></strong>
+                    <label><strong id="custom_length_value">Length in operations: 5</strong>
                         <input id="custom_length" type="range" min="2" max="12" value="5">
                     </label>
                     <label><span data-i18n="custom.minimum">Minimum target</span><input id="custom_min" type="number" min="3" max="100" value="12" required></label>
@@ -136,7 +136,7 @@
         </details>
 
         <section id="workspace" aria-label="Current puzzle" data-i18n-aria-label="aria.puzzle">
-            <div id="flips"><strong data-i18n="action.yourMove">Your move</strong><span class="flip-allowance"><span id="flip_count">1</span> <span id="flip_text">change remaining</span></span></div>
+            <div id="flips"><strong data-i18n="action.yourMove">Your move</strong><span id="flip_text" class="flip-allowance">1 change remaining</span></div>
             <div id="problem" role="group" dir="ltr" tabindex="-1"></div>
             <div id="actions">
                 <span id="custom_progress" hidden></span>
@@ -162,7 +162,7 @@
                     <article><h4 data-i18n="mode.expert">Expert</h4><span data-i18n="difficulty.expert">Adds % and ^, with some three-value rounds.</span></article>
                     <article><h4 data-i18n="mode.extreme">Extreme</h4><span data-i18n="difficulty.extreme">Longer puzzles with every operation, including √.</span></article>
                 </div>
-                <p class="wave-note" data-i18n="options.wave">Each mode repeats an eight-round wave of warm-ups, standard rounds, and gentler challenges.</p>
+                <p class="wave-note" data-i18n="options.wave">Classic difficulty levels repeat an eight-round cycle of warm-ups, standard rounds, and harder rounds.</p>
             </section>
 
             <section class="screen-panel">
@@ -201,7 +201,7 @@
         <section id="stats_screen" class="screen" data-screen="stats" aria-label="Statistics" data-i18n-aria-label="aria.stats" hidden>
             <h2 data-i18n="page.statsHistory">Stats &amp; history</h2>
             <section class="screen-panel">
-                <h3 data-i18n="page.statsDifficulty">Stats by difficulty</h3>
+                <h3 data-i18n="page.statsDifficulty">Stats by mode</h3>
                 <div class="panel-body"><table>
                     <thead><tr><th scope="col" data-i18n="stats.mode">Mode</th><th scope="col" data-i18n="stats.correct">Correct</th><th scope="col" data-i18n="stats.winRate">Accuracy</th><th scope="col" data-i18n="stats.streak">Streak</th><th scope="col" data-i18n="stats.record">Record</th><th scope="col"><span class="sr-only" data-i18n="stats.actions">Actions</span></th></tr></thead>
                     <tbody id="stats_rows"></tbody>
@@ -214,7 +214,7 @@
                     <span id="history_page" role="status" aria-live="polite" aria-atomic="true"></span>
                     <button id="history_prev" class="secondary" type="button" data-i18n="stats.previous">Previous</button>
                     <button id="history_next" class="secondary" type="button" data-i18n="stats.next">Next</button>
-                    <button id="practice_missed" class="secondary" type="button" data-i18n="action.replayIncorrect">Replay · Incorrect</button>
+                    <button id="practice_missed" class="secondary" type="button" data-i18n="action.replayIncorrect">Retry missed puzzles</button>
                     <button id="history_clear" class="secondary" type="button" data-i18n="stats.clearHistory">Clear history</button>
                 </div>
             </section>
@@ -254,8 +254,8 @@
                         <li><a href="https://bsky.app/profile/bluehexagons.com" target="_blank" rel="noopener noreferrer">Bluesky</a></li>
                         <li><a href="https://mastodon.gamedev.place/@terral" target="_blank" rel="noopener noreferrer">Mastodon</a></li>
                         <li><a href="https://bluehexagons.itch.io/" target="_blank" rel="noopener noreferrer">itch.io</a></li>
-                        <li><a href="https://store.steampowered.com/curator/34375501" target="_blank" rel="noopener noreferrer">bluehexagons games on Steam</a></li>
-                        <li><a href="https://discord.gg/R26R8E3X2z" target="_blank" rel="noopener noreferrer">Official Discord server</a></li>
+                        <li><a href="https://store.steampowered.com/curator/34375501" target="_blank" rel="noopener noreferrer" data-i18n="about.steam">bluehexagons games on Steam</a></li>
+                        <li><a href="https://discord.gg/R26R8E3X2z" target="_blank" rel="noopener noreferrer" data-i18n="about.discord">Official Discord server</a></li>
                     </ul>
                 </nav>
             </section>

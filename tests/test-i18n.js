@@ -143,11 +143,11 @@ for (const kind of Array.from(generatedRoundKinds).concat(['guided', 'curated'])
 }
 
 for (const locale of i18n.availableLocales) {
-    const missing = Object.keys(i18n.locales.en).filter(function (key) {
-        return !Object.prototype.hasOwnProperty.call(i18n.locales[locale], key);
-    });
-    assert.deepStrictEqual(missing, [], locale + ' provides every core catalog key');
+    assert.deepStrictEqual(Object.keys(i18n.locales[locale]).sort(), Object.keys(i18n.locales.en).sort(),
+        locale + ' provides exactly the English catalog keys');
     for (const key of Object.keys(i18n.locales.en)) {
+        assert(typeof i18n.locales[locale][key] === 'string' && i18n.locales[locale][key].trim(),
+            locale + ' provides nonempty text for ' + key);
         const englishPlaceholders = Array.from(i18n.locales.en[key].matchAll(/\{(\w+)\}/g))
             .map(function (match) { return match[1]; }).sort();
         const localePlaceholders = Array.from(i18n.locales[locale][key].matchAll(/\{(\w+)\}/g))
@@ -162,6 +162,10 @@ for (const locale of i18n.availableLocales) {
             locale + ' localizes the project privacy policy');
         assert.notStrictEqual(i18n.locales[locale]['about.hostingPrivacy'], i18n.locales.en['about.hostingPrivacy'],
             locale + ' localizes the hosting privacy notice');
+        for (const key of ['about.steam', 'about.discord', 'aria.dailyProgress', 'aria.timeRemaining']) {
+            assert.notStrictEqual(i18n.locales[locale][key], i18n.locales.en[key],
+                locale + ' localizes ' + key);
+        }
     }
 }
 
@@ -206,7 +210,7 @@ const newLocaleGlossary = {
     fr: {
         'operation.add': 'Addition', 'operation.power': 'Puissances',
         'custom.seed': 'Graine (facultatif)',
-        'message.curated': 'Problème conçu {round} sur {count}.'
+        'message.curated': 'Problème sélectionné {round} sur {count}.'
     },
     'zh-Hant': {
         'action.check': '檢查等式', 'custom.operations': '運算',
@@ -218,7 +222,7 @@ const newLocaleGlossary = {
     },
     ko: {
         'action.check': '등식 확인', 'custom.operations': '연산',
-        'operation.power': '거듭제곱', 'shared.challenge': '공유된 직접 만든 퍼즐'
+        'operation.power': '거듭제곱', 'shared.challenge': '공유받은 도전 퍼즐'
     }
 };
 for (const locale of Object.keys(newLocaleGlossary)) {
@@ -242,6 +246,13 @@ assert.strictEqual(i18n.locales.ko['tutorial.retryBody'].includes('테두리'), 
     'Korean identifies the outlined tutorial number');
 assert.strictEqual(i18n.locales.ko['flip.one'].includes('잔돈'), false,
     'Korean change-count wording cannot be confused with coins');
+for (const [locale, side] of [['de', 'rechte Seite'], ['pl', 'prawa strona'], ['zh-Hant', '右邊']]) {
+    i18n.setLocale(locale);
+    const label = i18n.t('side.right');
+    assert.strictEqual(label, side, locale + ' uses the directional meaning of right');
+    assert(i18n.t('hint.directionBody', { side: label, delta: '+2', total: 7 }).includes(side),
+        locale + ' uses the same side label in directional hints');
+}
 for (const locale of ['en', 'zh', 'zh-Hant', 'ja', 'ko']) {
     assert.strictEqual(/flip|翻转|翻轉|뒤집|反転/i.test(i18n.locales[locale]['modeDescription.tutorial'] +
         i18n.locales[locale]['flip.one']), false,

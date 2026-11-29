@@ -255,7 +255,6 @@ h1 { margin: 4px 0; font: bold 1.45rem/1 "Courier New", monospace; letter-spacin
 #flips { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: .78rem; }
 #flips strong { margin-inline-end: auto; color: var(--ink); font-family: var(--ui-label-font); font-size: .75rem; font-weight: bold; letter-spacing: .08em; text-transform: uppercase; }
 .flip-allowance { white-space: nowrap; }
-#flip_count { color: var(--ink); font-weight: bold; }
 #problem {
     position: relative; min-height: clamp(100px, 18vh, 156px); display: flex; align-items: center;
     gap: .25em; overflow-x: auto; padding: 10px 8px; white-space: nowrap; font: 1.7rem var(--math-font);

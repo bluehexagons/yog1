@@ -3,7 +3,7 @@
   "short_name": "YOG1",
   "lang": "zh-Hans",
   "id": "/yog1/",
-  "description": "只需把一个数字改为 1，即可使整数等式平衡。",
+  "description": "只把一个数改成 1，让整数等式成立。",
   "start_url": "../../?lang=zh",
   "scope": "../../",
   "display": "standalone",

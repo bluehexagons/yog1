@@ -18,7 +18,7 @@
     for (const id of [
         'game', 'mode_buttons', 'mode_info', 'view_buttons', 'sidebar_toggle', 'sidebar_toggle_play',
         'round_bar', 'round_label', 'round_kind', 'score_label', 'timer_label',
-        'workspace', 'problem', 'flips', 'flip_count', 'flip_text', 'submit', 'hint', 'skip', 'share',
+        'workspace', 'problem', 'flips', 'flip_text', 'submit', 'hint', 'skip', 'share',
         'message', 'message_title', 'message_text', 'feedback', 'custom_panel', 'custom_form',
         'custom_operations', 'custom_length', 'custom_length_value', 'custom_min',
         'custom_max', 'custom_correct', 'custom_rate', 'custom_seed', 'custom_progress',
@@ -353,7 +353,11 @@
                 }
             }
         }
-        ui.custom_length_value.textContent = ui.custom_length.value;
+        renderCustomLength();
+    }
+
+    function renderCustomLength() {
+        ui.custom_length_value.textContent = t('custom.length', { count: ui.custom_length.value });
     }
 
     function conceptLabel(id) {
@@ -698,8 +702,7 @@
             ui.problem.scrollLeft = Math.max(0, visibleTarget.offsetLeft -
                 (ui.problem.clientWidth - visibleTarget.offsetWidth) / 2);
         }
-        ui.flip_count.textContent = selectedId ? '0' : '1';
-        ui.flip_text.textContent = t(selectedId ? 'flip.many' : 'flip.one');
+        ui.flip_text.textContent = t(selectedId ? 'flip.none' : 'flip.one');
         if (session.phase === 'playing') ui.submit.disabled = !selectedId || isRejectedMove();
         ui.round_label.textContent = mode === 'tutorial' ? t('round.tutorial') :
             (mode === 'daily' ? utcDate() : t('round.number', { round: round }));
@@ -749,7 +752,7 @@
     function renderHintLabel() {
         const numberFormat = new Intl.NumberFormat(i18n.getLanguageTag());
         const step = numberFormat.format(Math.min(hintLevel + 1, 4));
-        ui.hint.textContent = t('action.hint') + ' ' + step + '/' + numberFormat.format(4);
+        ui.hint.textContent = t('action.hintStep', { progress: step + '/' + numberFormat.format(4) });
     }
 
     function hintTargetDetail() {
@@ -1275,6 +1278,10 @@
     function updateProgress() {
         ui.custom_progress.hidden =
             !['custom', 'endless', 'adaptive', 'daily', 'guided'].includes(mode);
+        if (mode !== 'daily') {
+            ui.custom_progress.removeAttribute('role');
+            ui.custom_progress.removeAttribute('aria-label');
+        }
         if (mode === 'custom') {
             if (!activeCustomSettings) {
                 ui.custom_progress.hidden = true;
@@ -1300,9 +1307,9 @@
             ui.custom_progress.textContent = t('progress.daily', {
                 current: progress.current, best: progress.best, grid: progress.grid
             });
-            ui.custom_progress.setAttribute('aria-label', t('progress.daily', {
-                current: progress.current, best: progress.best,
-                grid: progress.solved + ' ' + t('history.correct')
+            ui.custom_progress.setAttribute('role', 'img');
+            ui.custom_progress.setAttribute('aria-label', t('aria.dailyProgress', {
+                solved: progress.solved, current: progress.current, best: progress.best
             }));
         } else if (mode === 'guided') {
             const entry = learningState.concepts[currentProblem?.learningConcept || currentLearningConcept];
@@ -1310,15 +1317,16 @@
                 progress: core.conceptProgress(entry)
             });
         }
-        if (mode !== 'daily') ui.custom_progress.removeAttribute('aria-label');
     }
 
     function renderSession() {
         if (!session) return;
         const accuracy = session.attempts ? Math.round(session.correct / session.attempts * 100) : 0;
         const average = session.durations.length
-            ? (session.durations.reduce(function (sum, value) { return sum + value; }, 0) /
-                session.durations.length / 1000).toFixed(1) : null;
+            ? new Intl.NumberFormat(i18n.getLanguageTag(), {
+                minimumFractionDigits: 1, maximumFractionDigits: 1
+            }).format(session.durations.reduce(function (sum, value) { return sum + value; }, 0) /
+                session.durations.length / 1000) : null;
         function sessionStat(label, value) {
             const group = document.createElement('div');
             group.className = 'session-stat';
@@ -1372,7 +1380,6 @@
         });
         ui.history_prev.disabled = historyPage === 0;
         ui.history_next.disabled = historyPage + 1 >= pages;
-        ui.practice_missed.textContent = t('action.replay') + ' · ' + t('history.incorrect');
         ui.practice_missed.disabled = !history.some(function (item) {
             return item && !item.correct && item.seed;
         });
@@ -1587,19 +1594,21 @@
         playSound('finish');
     }
 
+    function renderTimerLabel() {
+        const time = t('timer.seconds', { seconds: timeRemaining });
+        ui.timer_label.textContent = time;
+        ui.timer_label.setAttribute('aria-label', t('aria.timeRemaining', { time: time }));
+    }
+
     function startTimer(deadline) {
         clearTimer();
         timerDeadline = deadline || Date.now() + TIMED_SECONDS * 1000;
         timeRemaining = Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000));
         ui.timer_label.hidden = false;
-        ui.timer_label.textContent = t('timer.seconds', { seconds: timeRemaining });
-        ui.timer_label.setAttribute('aria-label', t('mode.timed') + ': ' +
-            t('timer.seconds', { seconds: timeRemaining }));
+        renderTimerLabel();
         function updateTimer() {
             timeRemaining = Math.max(0, Math.ceil((timerDeadline - Date.now()) / 1000));
-            ui.timer_label.textContent = t('timer.seconds', { seconds: timeRemaining });
-            ui.timer_label.setAttribute('aria-label', t('mode.timed') + ': ' +
-                t('timer.seconds', { seconds: timeRemaining }));
+            renderTimerLabel();
             if ([30, 10, 5].includes(timeRemaining) && lastTimerAnnouncement !== timeRemaining) {
                 lastTimerAnnouncement = timeRemaining;
                 announce(ui.timer_label.getAttribute('aria-label'));
@@ -1819,6 +1828,7 @@
     function refreshLocalizedUi() {
         i18n.apply();
         renderVersion();
+        renderCustomLength();
         applySettings();
         updateModeInfo();
         renderHistory();
@@ -1830,7 +1840,7 @@
         ui.skip.textContent = t(['adaptive', 'timed'].includes(mode) ? 'action.skip' : 'action.reveal');
         renderExplanation();
         renderAchievementNotice();
-        if (timerId) ui.timer_label.textContent = t('timer.seconds', { seconds: timeRemaining });
+        if (timerId) renderTimerLabel();
         renderSubmitLabel();
         renderHintLabel();
         renderCatalogMessage();
@@ -2062,9 +2072,7 @@
         ui.problem.focus();
     });
 
-    ui.custom_length.addEventListener('input', function () {
-        ui.custom_length_value.textContent = ui.custom_length.value;
-    });
+    ui.custom_length.addEventListener('input', renderCustomLength);
     ui.custom_panel.addEventListener('toggle', function () {
         if (mode === 'custom' && activeCustomSettings) persistResume();
     });
