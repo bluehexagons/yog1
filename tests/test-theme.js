@@ -133,8 +133,13 @@ for (const name of ['light', 'dark', 'midnight', 'sunset', 'pastel']) {
             name + ' ink meets WCAG AA on ' + surface);
     }
     for (const pair of [
-        ['muted', 'game'], ['muted', 'workspace'], ['green', 'game'],
-        ['red', 'game'], ['blue', 'paper'], ['warm', 'paper']
+        ['muted', 'menu'], ['muted', 'inset'], ['muted', 'game'],
+        ['muted', 'workspace'], ['muted', 'soft'], ['muted', 'paper'],
+        ['quiet', 'menu'], ['workspace', 'blue'],
+        ['green', 'game'], ['green', 'workspace'], ['green', 'soft'], ['green', 'paper'],
+        ['red', 'game'], ['red', 'workspace'], ['red', 'soft'], ['red', 'paper'], ['red', 'flipped'],
+        ['blue', 'paper'], ['blue', 'workspace'], ['blue', 'soft'], ['blue', 'hint'], ['blue', 'flipped'],
+        ['warm', 'paper'], ['warm', 'hint'], ['warm', 'soft']
     ]) {
         assert(contrast(hex(name, pair[0]), hex(name, pair[1])) >= 4.5,
             name + ' ' + pair[0] + ' meets WCAG AA on ' + pair[1]);

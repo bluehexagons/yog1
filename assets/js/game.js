@@ -967,8 +967,7 @@
                     kind: { catalogKey: 'round.' + currentProblem.roundKind }
                 });
         }
-        if (phase === 'ready') announce(ui.message_text.textContent);
-        else announceProblem();
+        if (phase !== 'ready') announceProblem();
         persistResume();
     }
 
@@ -1421,8 +1420,11 @@
             { id: 'timed', name: t('mode.timed') }, { id: 'endless', name: t('mode.endless') },
             { id: 'challenges', name: t('mode.challenges') }
         ]);
+        let hasStats = false;
         for (const item of modes) {
             const stat = getStat(item.id);
+            const hasModeStats = stat.attempts > 0 || !!stat.bestScore;
+            if (hasModeStats) hasStats = true;
             const row = document.createElement('tr');
             const name = text('th', item.name);
             name.scope = 'row';
@@ -1436,11 +1438,12 @@
             reset.type = 'button';
             reset.dataset.resetStat = item.id;
             reset.setAttribute('aria-label', t('aria.resetStat', { mode: item.name }));
-            reset.disabled = stat.attempts === 0 && !stat.bestScore;
+            reset.disabled = !hasModeStats;
             action.appendChild(reset);
             row.appendChild(action);
             ui.stats_rows.appendChild(row);
         }
+        ui.stats_reset_all.disabled = !hasStats;
     }
 
     function renderLearning() {
@@ -1541,6 +1544,33 @@
         ui.sidebar_toggle.title = t(collapsed ? 'menu.expandTitle' : 'menu.collapseTitle');
     }
 
+    function playFocusTarget() {
+        if (mode === 'custom' && !currentProblem && !ui.custom_panel.hidden) {
+            return ui.custom_panel.querySelector('summary');
+        }
+        if (mode === 'timed' && session && session.phase === 'ready') {
+            return ui.submit;
+        }
+        if (currentProblem && !ui.problem.hidden) {
+            return ui.problem;
+        }
+        return null;
+    }
+
+    function focusPlayTarget() {
+        const target = playFocusTarget();
+        if (target) target.focus();
+    }
+
+    function focusHeadingFor(element) {
+        const panel = element && element.closest('.screen-panel');
+        const heading = (panel && panel.querySelector('h3')) ||
+            document.querySelector('#stats_screen h2');
+        if (!heading) return;
+        heading.tabIndex = -1;
+        heading.focus();
+    }
+
     function showView(view, focusHeading) {
         const screens = Array.from(document.querySelectorAll('[data-screen]'));
         const selected = screens.find(function (screen) { return screen.dataset.screen === view; }) || screens[0];
@@ -1561,11 +1591,14 @@
             if (heading) {
                 heading.tabIndex = -1;
                 heading.focus();
-            } else if (currentProblem) {
-                ui.problem.focus();
-                announceProblem();
-            } else if (mode === 'custom' && !ui.custom_panel.hidden) {
-                ui.custom_panel.querySelector('summary').focus();
+            } else {
+                const target = playFocusTarget();
+                if (target) target.focus();
+                if (target === ui.problem) {
+                    announceProblem();
+                } else if (target === ui.submit) {
+                    announce(ui.message_title.textContent + '. ' + ui.message_text.textContent);
+                }
             }
         }
     }
@@ -2121,6 +2154,7 @@
             input.removeAttribute('aria-invalid');
             input.removeAttribute('aria-describedby');
         }
+        ui.custom_form.querySelector('fieldset').setAttribute('aria-describedby', 'custom_note');
         if (ui.custom_form.checkValidity()) {
             save(KEYS.custom, customSettings());
         }
@@ -2144,14 +2178,17 @@
         });
         setCatalogMessage('history.replaying', 'history.replayingBody');
         persistResume();
+        focusPlayTarget();
     });
     ui.history_prev.addEventListener('click', function () {
         historyPage--;
         renderHistory();
+        if (ui.history_prev.disabled && !ui.history_next.disabled) ui.history_next.focus();
     });
     ui.history_next.addEventListener('click', function () {
         historyPage++;
         renderHistory();
+        if (ui.history_next.disabled && !ui.history_prev.disabled) ui.history_prev.focus();
     });
     ui.practice_missed.addEventListener('click', function () {
         const index = history.findIndex(function (item) {
@@ -2171,15 +2208,24 @@
             save(KEYS.settings, settings);
             save(KEYS.history, history);
             renderHistory();
+            focusHeadingFor(ui.history_clear);
         }
     });
     ui.stats_rows.addEventListener('click', function (event) {
         const button = event.target.closest('[data-reset-stat]');
         const modeName = button && button.closest('tr').querySelector('th').textContent;
         if (button && window.confirm(t('confirm.resetStat', { mode: modeName }))) {
+            const buttons = Array.from(ui.stats_rows.querySelectorAll('[data-reset-stat]'));
+            const index = buttons.indexOf(button);
             delete stats[button.dataset.resetStat];
             save(KEYS.stats, stats);
             renderStats();
+            const updated = Array.from(ui.stats_rows.querySelectorAll('[data-reset-stat]'));
+            const nextEnabled = updated.slice(index + 1).find(function (item) { return !item.disabled; }) ||
+                updated.slice(0, index).reverse().find(function (item) { return !item.disabled; });
+            if (nextEnabled) nextEnabled.focus();
+            else if (!ui.stats_reset_all.disabled) ui.stats_reset_all.focus();
+            else focusHeadingFor(ui.stats_rows);
         }
     });
     ui.stats_reset_all.addEventListener('click', function () {
@@ -2187,6 +2233,7 @@
             stats = {};
             save(KEYS.stats, stats);
             renderStats();
+            focusHeadingFor(ui.stats_reset_all);
         }
     });
 
@@ -2256,6 +2303,7 @@
         setLearningFocus('recommended');
         const button = ui.mode_buttons.querySelector('[data-mode="guided"]');
         activateMode('guided', button);
+        focusPlayTarget();
     });
 
     function moveNumberFocus(direction, fromGamepad) {

@@ -132,8 +132,10 @@ assert(html.includes('class="quick-select quick-language"') &&
     'toolbar language and theme controls open their native choice lists directly');
 assert(html.includes('.quick-select select {') &&
     html.includes(".quick-select::after") &&
-    html.includes('.quick-select select { min-width: 44px; }'),
-    'quick selects retain the toolbar button treatment and mobile touch targets');
+    html.includes("content: '▾' / ''") &&
+    html.includes("content: '☰' / ''") &&
+    html.includes('.quick-select select { min-width: 44px; min-height: 44px; }'),
+    'quick selects retain the toolbar button treatment, silent decorative icons, and mobile touch targets');
 assert(!html.includes('LD28 / 2013') &&
     (html.match(/Ludum Dare 28/g) || []).length === 1 &&
     html.includes('data-i18n="about.origin"'),
@@ -225,6 +227,12 @@ assert(html.includes('id="import_file" class="sr-only"') && html.includes('tabin
     html.includes('tabindex="-1" aria-hidden="true"') &&
     !html.includes('aria-haspopup="listbox"'),
     'hidden and popup controls do not expose misleading keyboard or popup semantics');
+assert(game.includes('function playFocusTarget()') &&
+    game.includes('if (currentProblem && !ui.problem.hidden)') &&
+    game.includes("if (mode === 'timed' && session && session.phase === 'ready')") &&
+    game.includes('function focusPlayTarget()') &&
+    game.includes('ui.stats_reset_all.disabled = !hasStats;'),
+    'view switching, Stats transitions, and Timed ready screens keep focus on visible controls');
 assert(game.includes("document.getElementById('play_screen').hidden") &&
     game.includes("event.target.closest('.number')") &&
     game.includes('ui.workspace.contains(event.target)'),
