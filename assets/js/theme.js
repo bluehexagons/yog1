@@ -63,6 +63,9 @@
 
     apply(preference);
     applyMotion(savedSettings.motion);
+    if (document.documentElement.classList) {
+        document.documentElement.classList.toggle('large-text', !!savedSettings.largeText);
+    }
     root.Yog1Theme = {
         apply: apply,
         applyMotion: applyMotion,

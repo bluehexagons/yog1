@@ -6,9 +6,9 @@
         return Object.assign({}, item);
     });
     const AVAILABLE_LOCALES = LOCALE_OPTIONS.map(function (item) { return item.id; });
-    const RTL_LOCALES = LOCALE_OPTIONS.filter(function (item) {
+    const RTL_LOCALES = new Set(LOCALE_OPTIONS.filter(function (item) {
         return item.direction === 'rtl';
-    }).map(function (item) { return item.id; });
+    }).map(function (item) { return item.id; }));
     const messages = {
         en: {
     "language.label": "Language",
@@ -427,7 +427,7 @@
             const raw = values[name];
             let value = String(raw);
             if (typeof raw === 'number') value = percent ? formatPercent(raw) : formatNumber(raw);
-            return RTL_LOCALES.includes(locale) ? '\u2068' + value + '\u2069' : value;
+            return RTL_LOCALES.has(locale) ? '\u2068' + value + '\u2069' : value;
         });
     }
 
@@ -448,9 +448,13 @@
         for (const element of scope.querySelectorAll('[data-i18n-content]')) {
             element.setAttribute('content', t(element.dataset.i18nContent));
         }
+        const manifestHref = locale === 'en' ? 'assets/manifests/manifest.webmanifest' :
+            'assets/manifests/manifest.' + locale + '.webmanifest';
         for (const element of root.document.querySelectorAll('link[rel="manifest"]')) {
-            element.href = locale === 'en' ? 'assets/manifests/manifest.webmanifest' :
-                'assets/manifests/manifest.' + locale + '.webmanifest';
+            if (typeof element.getAttribute !== 'function' ||
+                element.getAttribute('href') !== manifestHref) {
+                element.href = manifestHref;
+            }
         }
         const option = localeOption(locale);
         root.document.documentElement.lang = option.tag;
@@ -515,6 +519,6 @@
             return Object.assign({}, item);
         }),
         getLanguageTag: function () { return localeOption(locale).tag; },
-        getDirection: function () { return RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr'; }
+        getDirection: function () { return RTL_LOCALES.has(locale) ? 'rtl' : 'ltr'; }
     };
 }(window));

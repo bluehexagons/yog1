@@ -255,18 +255,23 @@
             case 'subtract':
                 left = randomInt(random, value + 2, Math.max(value + 2, Math.min(maxNumber, value + 18)));
                 return binary('subtract', number(left), number(left - value));
-            case 'multiply':
+            case 'multiply': {
+                const factors = [];
                 for (let factor = 2; factor <= Math.sqrt(value); factor++) {
                     if (value % factor === 0) {
-                        return binary('multiply', number(factor), number(value / factor));
+                        factors.push(factor);
                     }
                 }
-                return null;
+                if (!factors.length) return null;
+                const factor = pick(random, factors);
+                return binary('multiply', number(factor), number(value / factor));
+            }
             case 'divide':
                 right = randomInt(random, 2, 6);
                 return binary('divide', number(value * right), number(right));
             case 'modulo':
-                right = randomInt(random, Math.max(2, value + 1), Math.max(value + 2, Math.min(maxNumber, value + 15)));
+                if (value + 2 > maxNumber) return null;
+                right = randomInt(random, Math.max(2, value + 1), Math.min(maxNumber, Math.max(value + 2, value + 15)));
                 left = right * randomInt(random, 2, 5) + value;
                 return binary('modulo', number(left), number(right));
             case 'power': {
@@ -330,10 +335,11 @@
     }
 
     function expand(sides, operations, random, maxNumber, operationWeights) {
-        const sideIndex = randomInt(random, 0, 1);
+        let sideIndex = randomInt(random, 0, 1);
         let candidates = expandableNodes(sides[sideIndex]);
         if (!candidates.length) {
-            candidates = expandableNodes(sides[1 - sideIndex]);
+            sideIndex = 1 - sideIndex;
+            candidates = expandableNodes(sides[sideIndex]);
         }
         if (!candidates.length) {
             return false;
@@ -536,8 +542,11 @@
         const targets = powerFriendly
             ? [4, 8, 9, 16, 25, 27, 32, 36, 49, 64]
             : (multiplyFriendly ? [4, 6, 8, 9, 10, 12, 15, 16, 18, 20, 24, 25, 27, 30] : null);
-        const targetValue = targets
-            ? pick(settings.random, targets.filter(function (value) { return value <= settings.maxNumber; }))
+        const eligibleTargets = targets
+            ? targets.filter(function (value) { return value <= settings.maxNumber; })
+            : [];
+        const targetValue = eligibleTargets.length
+            ? pick(settings.random, eligibleTargets)
             : randomInt(settings.random, 4, Math.max(6, Math.min(settings.maxNumber, 30)));
         const sides = [number(targetValue), number(targetValue)];
         let guard = settings.operationCount * 4;
@@ -579,33 +588,45 @@
 
     function analyzeProblem(sides) {
         const nodes = [];
-        sides.forEach(function (side) {
-            visitNumbers(side, function (node) { nodes.push(node); });
+        const seenIds = new Set();
+        let uniqueIds = true;
+        sides.forEach(function (side, sideIndex) {
+            visitNumbers(side, function (node) {
+                if (seenIds.has(node.id)) uniqueIds = false;
+                seenIds.add(node.id);
+                nodes.push({ node: node, sideIndex: sideIndex });
+            });
         });
+        let baseTotals = null;
+        if (uniqueIds) {
+            try {
+                const totals = sides.map(function (side) { return evaluate(side); });
+                if (totals.every(Number.isSafeInteger)) baseTotals = totals;
+            } catch (error) {
+                baseTotals = null;
+            }
+        }
         const solutions = [];
-        for (const node of nodes) {
+        let safe = true;
+        for (const entry of nodes) {
+            const node = entry.node;
             const values = { [node.id]: 1 };
             try {
-                const totals = sides.map(function (side) { return evaluate(side, values); });
-                if (totals.every(Number.isSafeInteger) && totals[0] === totals[1]) {
+                let totals;
+                if (baseTotals) {
+                    totals = baseTotals.slice();
+                    totals[entry.sideIndex] = evaluate(sides[entry.sideIndex], values);
+                } else {
+                    totals = sides.map(function (side) { return evaluate(side, values); });
+                }
+                if (!totals.every(Number.isSafeInteger)) {
+                    safe = false;
+                } else if (totals[0] === totals[1]) {
                     solutions.push({
                         id: node.id,
                         value: node.value,
                         totals: totals
                     });
-                }
-            } catch (error) {
-                // Invalid player flips are reported through safe=false below.
-            }
-        }
-        let safe = true;
-        for (const node of nodes) {
-            try {
-                const values = { [node.id]: 1 };
-                if (!sides.every(function (side) {
-                    return Number.isSafeInteger(evaluate(side, values));
-                })) {
-                    safe = false;
                 }
             } catch (error) {
                 safe = false;
@@ -626,6 +647,7 @@
         const requireUnique = options.requireUnique !== false;
         const acceptable = function (candidate) {
             return candidate && candidate.analysis.safe &&
+                evaluate(candidate.sides[0]) !== evaluate(candidate.sides[1]) &&
                 (!requireUnique || candidate.analysis.unique);
         };
         function findCandidate(candidateOptions) {
@@ -639,9 +661,13 @@
                 }
                 const analysis = analyzeProblem(candidate.sides);
                 candidate.analysis = analysis;
+                const startsUnsolved = evaluate(candidate.sides[0]) !== evaluate(candidate.sides[1]);
                 const uniquenessPenalty = requireUnique && !analysis.unique ? 1000 : 0;
-                const safetyPenalty = analysis.safe ? 0 : 10000;
-                const structurePenalty = candidate.operationCount === intendedOperationCount ? 0 : 100;
+                const safetyPenalty = analysis.safe && startsUnsolved ? 0 : 10000;
+                const structureMatch = candidateOptions.length
+                    ? candidate.operationCount === intendedOperationCount
+                    : (candidate.operationCount === 1) === (intendedOperationCount === 1);
+                const structurePenalty = structureMatch ? 0 : 100;
                 const rank = safetyPenalty + uniquenessPenalty + structurePenalty +
                     Math.abs(candidate.score - candidate.target);
                 if (rank < bestRank) {

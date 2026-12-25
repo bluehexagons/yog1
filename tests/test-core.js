@@ -370,4 +370,49 @@ for (const rating of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
     }
 }
 
+// Verify expand() falls back to the expandable side when one side is a root/power.
+let expandedRootPuzzles = 0;
+for (let seed = 1; seed <= 40; seed++) {
+    const rootCustom = core.generateProblem({
+        profile: core.DIFFICULTIES.extreme,
+        operations: ['root', 'add'],
+        length: 6,
+        round: 3,
+        random: core.createSeededRandom('root-expand:' + seed)
+    });
+    if (rootCustom.operationCount >= 5) expandedRootPuzzles++;
+}
+assert(expandedRootPuzzles >= 30,
+    'expansion switches to the other side when one side has no expandable nodes');
+
+// Verify multiplication factoring produces varied factor pairs, not only 2 × k.
+const multiplyFactors = new Set();
+for (let seed = 1; seed <= 80; seed++) {
+    const mulPuzzle = core.generateProblem({
+        profile: core.DIFFICULTIES.normal,
+        operations: ['multiply', 'add'],
+        length: 4,
+        round: 3,
+        random: core.createSeededRandom('mul-variety:' + seed)
+    });
+    const text = mulPuzzle.sides.map(core.serialize).join(' = ');
+    for (const match of text.matchAll(/\((\d+) × (\d+)\)/g)) {
+        multiplyFactors.add(Number(match[1]));
+    }
+}
+assert(Array.from(multiplyFactors).some(function (factor) { return factor > 2; }),
+    'multiplication expansion samples beyond the smallest factor');
+
+// Verify small maxNumber bounds do not crash target selection.
+const smallMax = core.generateProblem({
+    profile: core.DIFFICULTIES.easy,
+    operations: ['multiply'],
+    maxNumber: 3,
+    length: 2,
+    round: 1,
+    random: core.createSeededRandom('small-max')
+});
+assert.strictEqual(smallMax.analysis.unique && smallMax.analysis.safe, true,
+    'small maxNumber falls back cleanly when preset targets exceed maxNumber');
+
 console.log('Core tests passed for 200 standard puzzles and all operation types.');

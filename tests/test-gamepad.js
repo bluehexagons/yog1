@@ -25,8 +25,8 @@ function sample(buttons, axis, index) {
         index: index || 0,
         connected: true,
         mapping: 'standard',
-        buttons: Array.from({ length: 16 }, function (_, index) {
-            const pressed = buttons.includes(index);
+        buttons: Array.from({ length: 16 }, function (_, buttonIndex) {
+            const pressed = buttons.includes(buttonIndex);
             return { pressed: pressed, value: pressed ? 1 : 0 };
         }),
         axes: [axis || 0]
@@ -124,6 +124,19 @@ pads = [null, sample([], 0, 1)];
 tick();
 assert.notStrictEqual(events.at(-1), 'disconnected',
     'a supported replacement gamepad takes over without a false disconnect');
+const eventsBeforeExtra = events.length;
+pads = [sample([], 0, 0), sample([], 0, 1)];
+controller.refresh();
+assert.strictEqual(events.length, eventsBeforeExtra,
+    'refreshing while the active gamepad remains connected does not emit spurious connection events');
+pads = [null, null];
+controller.refresh();
+assert.strictEqual(events.at(-1), 'disconnected',
+    'refreshing after active gamepad disconnection still reports disconnection');
+pads = [sample([], 0, 0)];
+controller.refresh();
+assert.strictEqual(events.at(-1), 'connected',
+    'refreshing after reconnecting a gamepad immediately discovers it');
 pads = [];
 tick();
 assert.strictEqual(events.at(-1), 'disconnected', 'active gamepad disconnection is reported');

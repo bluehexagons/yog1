@@ -250,7 +250,9 @@ assert.throws(function () {
         exportedAt: new Date().toISOString(),
         data: { history: [], stats: { attempts: 99 }, custom: { seed: 'test' } }
     });
-}, /Could not restore/, 'failed storage writes reject the import');
+}, function (error) {
+    return /Could not restore/.test(error.message) && error.cause instanceof Error;
+}, 'failed storage writes reject the import and preserve the underlying cause');
 assert.deepStrictEqual(Array.from(values.entries()), Array.from(beforeFailedImport.entries()),
     'a failed import rolls back the previous save');
 values.set(storage.KEYS.stats, '{bad json');
@@ -300,6 +302,14 @@ assert.strictEqual(storage.validResume({
     ...resumeSnapshot,
     message: { titleKey: 'x', messageKey: 'y', values: { unsafe: {} } }
 }), false, 'resume message interpolation values must be simple data');
+assert.strictEqual(storage.validResume({
+    ...resumeSnapshot,
+    adaptiveStyle: 'coach'
+}), true, 'resume records accept valid adaptive styles');
+assert.strictEqual(storage.validResume({
+    ...resumeSnapshot,
+    adaptiveStyle: 'invalid'
+}), false, 'resume records reject unknown adaptive styles');
 assert.strictEqual(storage.validResume({
     ...resumeSnapshot,
     feedback: {

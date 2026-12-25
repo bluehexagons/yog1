@@ -6,6 +6,10 @@
     root.Yog1Gamepad = api;
 })(globalThis, function () {
     'use strict';
+    function button(pad, index) {
+        const value = pad.buttons && pad.buttons[index];
+        return !!value && (value.pressed || value.value >= 0.75);
+    }
     function create(options) {
         const getGamepads = options.getGamepads;
         const requestFrame = options.requestFrame;
@@ -22,10 +26,6 @@
         let previous = { activate: false, hint: false, submit: false };
         let direction = 0;
         let repeatAt = 0;
-        function button(pad, index) {
-            const value = pad.buttons && pad.buttons[index];
-            return !!value && (value.pressed || value.value >= 0.75);
-        }
         function horizontalDirection(pad) {
             const left = button(pad, 14);
             const right = button(pad, 15);
@@ -159,8 +159,6 @@
             if (!running)
                 return;
             cancelScheduled();
-            activeIndex = null;
-            activeId = null;
             armed = false;
             poll();
         }

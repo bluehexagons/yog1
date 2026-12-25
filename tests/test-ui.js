@@ -391,8 +391,10 @@ assert(serviceWorker.includes("key.startsWith(CACHE_PREFIX) && key !== CACHE") &
     !serviceWorker.includes('caches.match(event.request'),
     'offline installation, cleanup, and lookups stay within their lifecycle and namespace');
 assert(serviceWorker.includes("event.data.type === 'cache-all-locales'") &&
+    serviceWorker.includes('cache.match(path)') &&
+    serviceWorker.includes("response.status === 206 || response.type !== 'basic'") &&
     game.includes("postMessage({ type: 'cache-all-locales' })"),
-    'explicit offline installation makes every language available without bloating startup');
+    'explicit offline installation makes every language available without bloating startup or redundant fetches');
 assert(fs.readFileSync('index.html', 'utf8')
     .includes('<link rel="stylesheet" href="assets/css/game.css">'),
     'the Pages entry point loads its organized stylesheet');

@@ -136,6 +136,8 @@
             (value.adaptive === null || value.adaptive === undefined ||
                 (value.adaptive && typeof value.adaptive === 'object' &&
                     !Array.isArray(value.adaptive))) &&
+            (value.adaptiveStyle === null || value.adaptiveStyle === undefined ||
+                value.adaptiveStyle === 'flow' || value.adaptiveStyle === 'coach') &&
             (value.learningConcept === null || value.learningConcept === undefined ||
                 typeof value.learningConcept === 'string') &&
             (value.selectedId === null || value.selectedId === undefined ||
@@ -272,7 +274,7 @@
                     // Continue restoring the remaining entries.
                 }
             }
-            throw new Error('Could not restore YOG1 backup');
+            throw new Error('Could not restore YOG1 backup', { cause: error });
         }
     }
 

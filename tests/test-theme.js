@@ -8,8 +8,15 @@ let systemDark = false;
 let systemListener = null;
 const themeColor = {};
 const attributes = {};
+const classes = new Set();
 const documentElement = {
     dataset: {},
+    classList: {
+        toggle: function (name, force) {
+            if (force) classes.add(name);
+            else classes.delete(name);
+        }
+    },
     removeAttribute: function (name) {
         delete attributes[name];
         if (name === 'data-color-scheme') delete this.dataset.colorScheme;
@@ -17,7 +24,7 @@ const documentElement = {
 };
 const settings = new Map([[
     'yog1.v2.settings',
-    JSON.stringify({ colorScheme: 'dark', motion: 'reduce' })
+    JSON.stringify({ colorScheme: 'dark', motion: 'reduce', largeText: true })
 ]]);
 const context = {
     document: {
@@ -55,6 +62,8 @@ assert.strictEqual(documentElement.dataset.colorScheme, 'dark',
     'the saved dark scheme is applied before the main UI loads');
 assert.strictEqual(documentElement.dataset.motion, 'reduce',
     'saved reduced motion is applied before the main UI loads');
+assert.strictEqual(classes.has('large-text'), true,
+    'saved larger text is applied before the main UI loads');
 assert.deepStrictEqual(Array.from(theme.motions), ['auto', 'reduce', 'full'],
     'every motion preference is exposed from one validated list');
 assert.strictEqual(theme.applyMotion('full'), 'full');

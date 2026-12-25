@@ -168,6 +168,36 @@
     let problemResizeObserver = null;
     let gamepadController = null;
     let gamepadFocusId = null;
+    const decimalFormats = new Map();
+    const dateTimeFormats = new Map();
+
+    function formatDecimal(value) {
+        const tag = i18n.getLanguageTag();
+        if (!decimalFormats.has(tag)) {
+            decimalFormats.set(tag, new Intl.NumberFormat(tag, {
+                minimumFractionDigits: 1, maximumFractionDigits: 1
+            }));
+        }
+        return decimalFormats.get(tag).format(value);
+    }
+
+    function formatTimestamp(value) {
+        const tag = i18n.getLanguageTag();
+        if (!dateTimeFormats.has(tag)) {
+            dateTimeFormats.set(tag, new Intl.DateTimeFormat(tag, {
+                dateStyle: 'short', timeStyle: 'medium'
+            }));
+        }
+        return dateTimeFormats.get(tag).format(new Date(value));
+    }
+
+    function operationLabels() {
+        const labels = {};
+        for (const key of Object.keys(core.OPERATIONS)) {
+            labels[key] = t('operation.' + key);
+        }
+        return labels;
+    }
 
     function announce(value) {
         if (announcementTimer) window.clearTimeout(announcementTimer);
@@ -642,11 +672,10 @@
     }
 
     function solutionSide() {
-        const details = core.solutionDetails(currentProblem.sides, {});
         for (let i = 0; i < currentProblem.sides.length; i++) {
             let found = false;
             core.visitNumbers(currentProblem.sides[i], function (node) {
-                if (node.id === details.solutionId) found = true;
+                if (node.solution) found = true;
             });
             if (found) return i;
         }
@@ -663,11 +692,12 @@
     function drawProblem(preferredTarget) {
         const focusedNumber = document.activeElement && document.activeElement.dataset
             ? document.activeElement.dataset.numberId : null;
+        const hintSide = hintLevel >= 3 ? solutionSide() : -1;
         ui.problem.replaceChildren();
         currentProblem.sides.forEach(function (side, index) {
             const wrapper = document.createElement('span');
             wrapper.className = 'equation-side';
-            if (hintLevel >= 3 && index === solutionSide()) {
+            if (index === hintSide) {
                 wrapper.classList.add('hint-side');
                 wrapper.setAttribute('role', 'group');
                 wrapper.setAttribute('aria-describedby', 'message');
@@ -678,11 +708,8 @@
                 ui.problem.appendChild(text('span', ' = ', 'equals'));
             }
         });
+        const labels = operationLabels();
         ui.problem.setAttribute('aria-label', currentProblem.sides.map(function (side) {
-            const labels = {};
-            for (const key of Object.keys(core.OPERATIONS)) {
-                labels[key] = t('operation.' + key);
-            }
             return core.describe(side, currentValues, labels);
         }).join(' ' + t('aria.equals') + ' '));
         const numbers = Array.from(ui.problem.querySelectorAll('.number'));
@@ -757,12 +784,8 @@
         if (!currentProblem || !currentMessage) return '';
         if (currentMessage.messageKey === 'hint.sideBody') {
             const side = solutionSide();
-            const labels = {};
-            for (const key of Object.keys(core.OPERATIONS)) {
-                labels[key] = t('operation.' + key);
-            }
             return t(side === 0 ? 'side.left' : 'side.right') + ': ' +
-                core.describe(currentProblem.sides[side], {}, labels) + '.';
+                core.describe(currentProblem.sides[side], {}, operationLabels()) + '.';
         }
         if (currentMessage.messageKey === 'hint.numberBody') {
             return t('aria.changeNumber', {
@@ -1326,9 +1349,7 @@
         if (!session) return;
         const accuracy = session.attempts ? Math.round(session.correct / session.attempts * 100) : 0;
         const average = session.durations.length
-            ? new Intl.NumberFormat(i18n.getLanguageTag(), {
-                minimumFractionDigits: 1, maximumFractionDigits: 1
-            }).format(session.durations.reduce(function (sum, value) { return sum + value; }, 0) /
+            ? formatDecimal(session.durations.reduce(function (sum, value) { return sum + value; }, 0) /
                 session.durations.length / 1000) : null;
         function sessionStat(label, value) {
             const group = document.createElement('div');
@@ -1367,7 +1388,7 @@
                 ' · ' + t('mode.' + item.mode) + ' · ' +
                 t('history.round', { round: item.round }), 'history-summary');
             summary.appendChild(text('time',
-                ' ' + new Date(item.at).toLocaleString(i18n.getLanguageTag()), 'history-date'));
+                ' ' + formatTimestamp(item.at), 'history-date'));
             const actions = document.createElement('div');
             actions.className = 'history-item-actions';
             const replay = text('button', t('action.replay'), 'small-button');
@@ -1633,6 +1654,9 @@
         const moveFocus = !!button && document.activeElement === button;
         clearTimer();
         timedReview = null;
+        currentAchievementId = null;
+        ui.achievement_notice.hidden = true;
+        ui.achievement_notice.textContent = '';
         mode = nextMode;
         if (core.DIFFICULTIES[mode]) profile = core.DIFFICULTIES[mode];
         round = options.round || 1;
@@ -1738,16 +1762,25 @@
             shareText += ' · ' + t('share.puzzle', { mode: modeLabel() });
         }
         const value = shareText + '\n' + url.toString();
-        if (navigator.share) {
-            navigator.share({ title: 'You Only Get 1s', text: shareText, url: url.toString() }).catch(function () {});
-        } else if (navigator.clipboard) {
-            navigator.clipboard.writeText(value).then(function () {
-                setTransientCatalogMessage('share.copied', 'share.ready');
-            }).catch(function () {
+        function copyOrPrompt() {
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(value).then(function () {
+                    setTransientCatalogMessage('share.copied', 'share.ready');
+                }).catch(function () {
+                    window.prompt(t('share.prompt'), value);
+                });
+            } else {
                 window.prompt(t('share.prompt'), value);
-            });
+            }
+        }
+        if (navigator.share) {
+            navigator.share({ title: 'You Only Get 1s', text: shareText, url: url.toString() })
+                .catch(function (error) {
+                    if (error && error.name === 'AbortError') return;
+                    copyOrPrompt();
+                });
         } else {
-            window.prompt(t('share.prompt'), value);
+            copyOrPrompt();
         }
     }
 
@@ -1755,29 +1788,33 @@
         if (!settings.sound) return;
         const Audio = window.AudioContext || window.webkitAudioContext;
         if (!Audio) return;
-        if (!audioContext) audioContext = new Audio();
-        if (audioContext.state === 'suspended') {
-            const resume = audioContext.resume();
-            if (resume && resume.catch) resume.catch(function () {});
-        }
-        const patterns = {
-            flip: [[220, 0, 0.04, 'square']],
-            correct: [[440, 0, 0.08, 'sine'], [660, 0.08, 0.12, 'sine']],
-            incorrect: [[150, 0, 0.16, 'sawtooth']],
-            achievement: [[523, 0, 0.08, 'triangle'], [784, 0.09, 0.16, 'triangle']],
-            finish: [[330, 0, 0.08, 'square'], [220, 0.08, 0.18, 'square']]
-        };
-        const now = audioContext.currentTime;
-        for (const note of patterns[kind] || []) {
-            const oscillator = audioContext.createOscillator();
-            const gain = audioContext.createGain();
-            oscillator.type = note[3];
-            oscillator.frequency.setValueAtTime(note[0], now + note[1]);
-            gain.gain.setValueAtTime(0.035, now + note[1]);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + note[2]);
-            oscillator.connect(gain).connect(audioContext.destination);
-            oscillator.start(now + note[1]);
-            oscillator.stop(now + note[2]);
+        try {
+            if (!audioContext) audioContext = new Audio();
+            if (audioContext.state === 'suspended') {
+                const resume = audioContext.resume();
+                if (resume && resume.catch) resume.catch(function () {});
+            }
+            const patterns = {
+                flip: [[220, 0, 0.04, 'square']],
+                correct: [[440, 0, 0.08, 'sine'], [660, 0.08, 0.12, 'sine']],
+                incorrect: [[150, 0, 0.16, 'sawtooth']],
+                achievement: [[523, 0, 0.08, 'triangle'], [784, 0.09, 0.16, 'triangle']],
+                finish: [[330, 0, 0.08, 'square'], [220, 0.08, 0.18, 'square']]
+            };
+            const now = audioContext.currentTime;
+            for (const note of patterns[kind] || []) {
+                const oscillator = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                oscillator.type = note[3];
+                oscillator.frequency.setValueAtTime(note[0], now + note[1]);
+                gain.gain.setValueAtTime(0.035, now + note[1]);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + note[2]);
+                oscillator.connect(gain).connect(audioContext.destination);
+                oscillator.start(now + note[1]);
+                oscillator.stop(now + note[2]);
+            }
+        } catch (error) {
+            // Audio failures must not interrupt gameplay.
         }
     }
 
@@ -2231,9 +2268,9 @@
         index += direction;
         if (index < 0) index = numbers.length - 1;
         if (index >= numbers.length) index = 0;
-        for (const number of numbers) {
-            number.tabIndex = -1;
-            number.classList.remove('gamepad-focus');
+        for (const button of numbers) {
+            button.tabIndex = -1;
+            button.classList.remove('gamepad-focus');
         }
         if (fromGamepad) {
             gamepadFocusId = numbers[index].dataset.numberId;
@@ -2348,16 +2385,17 @@
             const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
                 type: 'application/json'
             });
+            const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
+            link.href = url;
             link.download = 'yog1-save-' + new Date().toISOString().slice(0, 10) + '.json';
             link.hidden = true;
             document.body.appendChild(link);
             link.click();
+            link.remove();
             window.setTimeout(function () {
-                URL.revokeObjectURL(link.href);
-                link.remove();
-            }, 0);
+                URL.revokeObjectURL(url);
+            }, 1000);
             setTransientCatalogMessage('data.exported', 'data.exportedBody');
         } catch (error) {
             setTransientCatalogMessage('data.exportFailed', 'data.exportFailedBody');
@@ -2530,6 +2568,7 @@
                 round: Math.min(CURATED.length, sharedRound(challenge))
             });
             setCatalogMessage('shared.challenge', currentProblem.titleKey);
+            persistResume();
             return;
         }
         if (seed) {
@@ -2552,6 +2591,7 @@
                     }
                 });
                 setCatalogMessage('shared.seeded', 'shared.seededBody');
+                persistResume();
                 return;
             }
             if (requested === 'custom') {
@@ -2597,6 +2637,7 @@
                     learningConcept: focus
                 });
                 setCatalogMessage('shared.seeded', 'shared.seededBody');
+                persistResume();
                 return;
             }
             if (requested === 'timed' || requested === 'endless') {
@@ -2606,6 +2647,7 @@
                     round: sharedRound(params.get('round'))
                 });
                 setCatalogMessage('shared.seeded', 'shared.seededBody');
+                persistResume();
                 return;
             }
             const difficulty = Object.prototype.hasOwnProperty.call(core.DIFFICULTIES, requested)
@@ -2616,6 +2658,7 @@
                 round: sharedRound(params.get('round'))
             });
             setCatalogMessage('shared.seeded', 'shared.seededBody');
+            persistResume();
             return;
         }
         if (restoreLastProblem()) return;

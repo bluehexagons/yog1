@@ -45,6 +45,11 @@ declare const module: { exports: GamepadApi } | undefined;
 })(globalThis, function () {
     'use strict';
 
+    function button(pad: GamepadLike, index: number): boolean {
+        const value = pad.buttons && pad.buttons[index];
+        return !!value && (value.pressed || value.value >= 0.75);
+    }
+
     function create(options: GamepadOptions): GamepadController {
         const getGamepads = options.getGamepads;
         const requestFrame = options.requestFrame;
@@ -61,11 +66,6 @@ declare const module: { exports: GamepadApi } | undefined;
         let previous = { activate: false, hint: false, submit: false };
         let direction = 0;
         let repeatAt = 0;
-
-        function button(pad: GamepadLike, index: number): boolean {
-            const value = pad.buttons && pad.buttons[index];
-            return !!value && (value.pressed || value.value >= 0.75);
-        }
 
         function horizontalDirection(pad: GamepadLike): number {
             const left = button(pad, 14);
@@ -187,8 +187,6 @@ declare const module: { exports: GamepadApi } | undefined;
         function refresh() {
             if (!running) return;
             cancelScheduled();
-            activeIndex = null;
-            activeId = null;
             armed = false;
             poll();
         }
