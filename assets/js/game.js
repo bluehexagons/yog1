@@ -102,8 +102,8 @@
             MODE_IDS.has(item.mode) &&
             Number.isSafeInteger(item.round) && item.round >= 1 &&
             typeof item.seed === 'string' &&
-            validTimestamp(item.at) &&
-            (item.mode !== 'daily' || validDate(item.dailyDate)) &&
+            storage.validTimestamp(item.at) &&
+            (item.mode !== 'daily' || storage.validDate(item.dailyDate)) &&
             (item.mode !== 'custom' || storage.validCustomSettings(item.custom));
     }).slice(0, HISTORY_LIMIT);
     if (!stats || typeof stats !== 'object' || Array.isArray(stats)) stats = {};
@@ -126,7 +126,7 @@
         dailyResults = {};
     }
     dailyResults = Object.fromEntries(Object.entries(dailyResults).filter(function (entry) {
-        return validDailyResult(entry[0], entry[1]);
+        return storage.validDailyResult(entry[0], entry[1]);
     }));
     if (!storage.validResume(resumeState)) resumeState = null;
 
@@ -454,25 +454,6 @@
         return dailyPuzzleDate || new Date().toISOString().slice(0, 10);
     }
 
-    function validDate(value) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
-        const parsed = new Date(value + 'T00:00:00Z');
-        return Number.isFinite(parsed.getTime()) &&
-            parsed.toISOString().slice(0, 10) === value;
-    }
-
-    function validTimestamp(value) {
-        return typeof value === 'string' && Number.isFinite(Date.parse(value));
-    }
-
-    function validDailyResult(date, result) {
-        return validDate(date) && result && typeof result === 'object' &&
-            typeof result.success === 'boolean' &&
-            Number.isSafeInteger(result.at) &&
-            Number.isSafeInteger(result.attempts) && result.attempts >= 0 &&
-            Number.isSafeInteger(result.hints) && result.hints >= 0;
-    }
-
     function recordDailyResult(success) {
         syncDailyResults();
         const date = utcDate();
@@ -491,7 +472,7 @@
         const stored = load(KEYS.daily, null);
         if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return;
         for (const [date, result] of Object.entries(stored)) {
-            if (validDailyResult(date, result)) dailyResults[date] = result;
+            if (storage.validDailyResult(date, result)) dailyResults[date] = result;
         }
     }
 
@@ -719,8 +700,8 @@
             button.tabIndex = button.dataset.numberId === activeId ? 0 : -1;
             button.classList.toggle('gamepad-focus', button.dataset.numberId === gamepadFocusId);
         }
-        const replacement = focusedNumber && ui.problem.querySelector(
-            '[data-number-id="' + focusedNumber + '"]');
+        const replacement = focusedNumber && (ui.problem.querySelector(
+            '[data-number-id="' + focusedNumber + '"]') || numbers[0]);
         if (replacement) replacement.focus();
         const visibleTarget = ui.problem.querySelector(preferredTarget || (selectedId
             ? '[data-number-id="' + selectedId + '"]'
@@ -1264,6 +1245,7 @@
 
     function advanceRound() {
         if (session.phase === 'finished') return;
+        const moveFocus = document.activeElement === ui.submit;
         if (mode === 'challenges' && round === CURATED.length) {
             round = 1;
             newSession();
@@ -1271,6 +1253,7 @@
             round++;
         }
         startRound();
+        if (moveFocus) ui.problem.querySelector('.number')?.focus();
     }
 
     function advanceTimedRound() {
@@ -1988,11 +1971,13 @@
         if (!currentProblem || session.phase === 'finished') return;
         if (isSolved()) {
             if (mode === 'tutorial') {
+                const moveFocus = document.activeElement === ui.submit;
                 const easyButton = ui.mode_buttons.querySelector('[data-mode="easy"]');
                 activateMode('easy', easyButton);
                 setCatalogMessage('tutorial.complete', 'tutorial.completeBody');
                 announce(ui.message_title.textContent + '. ' + ui.message_text.textContent + ' ' +
                     ui.round_label.textContent + '. ' + ui.problem.getAttribute('aria-label'));
+                if (moveFocus) ui.problem.querySelector('.number')?.focus();
                 persistResume();
             } else {
                 correctAnswer();
@@ -2306,6 +2291,23 @@
         focusPlayTarget();
     });
 
+    function focusNumberAt(numbers, index, fromGamepad) {
+        if (!numbers.length) return;
+        const bounded = ((index % numbers.length) + numbers.length) % numbers.length;
+        for (const button of numbers) {
+            button.tabIndex = -1;
+            button.classList.remove('gamepad-focus');
+        }
+        if (fromGamepad) {
+            gamepadFocusId = numbers[bounded].dataset.numberId;
+            numbers[bounded].classList.add('gamepad-focus');
+        } else {
+            gamepadFocusId = null;
+        }
+        numbers[bounded].tabIndex = 0;
+        numbers[bounded].focus();
+    }
+
     function moveNumberFocus(direction, fromGamepad) {
         const numbers = Array.from(ui.problem.querySelectorAll('.number'));
         if (!numbers.length) return;
@@ -2313,21 +2315,7 @@
             return button.dataset.numberId === gamepadFocusId;
         });
         if (index < 0) index = numbers.indexOf(document.activeElement);
-        index += direction;
-        if (index < 0) index = numbers.length - 1;
-        if (index >= numbers.length) index = 0;
-        for (const button of numbers) {
-            button.tabIndex = -1;
-            button.classList.remove('gamepad-focus');
-        }
-        if (fromGamepad) {
-            gamepadFocusId = numbers[index].dataset.numberId;
-            numbers[index].classList.add('gamepad-focus');
-        } else {
-            gamepadFocusId = null;
-        }
-        numbers[index].tabIndex = 0;
-        numbers[index].focus();
+        focusNumberAt(numbers, index + direction, fromGamepad);
     }
 
     document.addEventListener('keydown', function (event) {
@@ -2338,15 +2326,24 @@
             ui.sidebar_toggle.focus();
             return;
         }
-        if (event.target.matches('input, select, textarea')) return;
+        if (ui.game.inert) return;
+        if (event.target instanceof Element && event.target.matches('input, select, textarea')) return;
         if (document.getElementById('play_screen').hidden) return;
         const numbers = Array.from(ui.problem.querySelectorAll('.number'));
         const inPuzzle = event.target === document.body || ui.workspace.contains(event.target);
-        if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && numbers.length &&
-            (event.target === ui.problem || event.target.closest('.number'))) {
+        const onNumber = event.target === ui.problem ||
+            (event.target instanceof Element && !!event.target.closest('.number'));
+        const unmodified = !event.ctrlKey && !event.metaKey && !event.altKey;
+        if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+            unmodified && numbers.length && onNumber) {
             event.preventDefault();
             moveNumberFocus(event.key === 'ArrowRight' ? 1 : -1, false);
-        } else if (event.key.toLowerCase() === 'h' && inPuzzle && !ui.hint.disabled) {
+        } else if ((event.key === 'Home' || event.key === 'End') &&
+            unmodified && numbers.length && onNumber) {
+            event.preventDefault();
+            focusNumberAt(numbers, event.key === 'Home' ? 0 : numbers.length - 1, false);
+        } else if (event.key.toLowerCase() === 'h' && unmodified && inPuzzle &&
+            !ui.hint.disabled && !ui.hint.hidden) {
             if (event.repeat) return;
             event.preventDefault();
             ui.hint.click();
@@ -2354,7 +2351,7 @@
             if (event.repeat) return;
             event.preventDefault();
             ui.submit.click();
-        } else if (event.key === 'Enter' && document.activeElement === document.body) {
+        } else if (event.key === 'Enter' && unmodified && document.activeElement === document.body) {
             if (event.repeat) return;
             event.preventDefault();
             ui.submit.click();
@@ -2593,7 +2590,7 @@
         const params = new URLSearchParams(window.location.search);
         const requestedDaily = params.get('daily');
         function sharedDailyDate(value) {
-            return validDate(value) ? value : null;
+            return storage.validDate(value) ? value : null;
         }
         const daily = sharedDailyDate(requestedDaily);
         const challenge = params.get('challenge');

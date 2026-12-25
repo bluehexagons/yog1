@@ -285,6 +285,9 @@
         save: save,
         exportData: exportData,
         importData: importData,
+        validDate: validDate,
+        validTimestamp: validTimestamp,
+        validDailyResult: validDailyResult,
         validResume: validResume,
         validCustomSettings: validCustomSettings
     };

@@ -234,9 +234,12 @@ assert(game.includes('function playFocusTarget()') &&
     game.includes('ui.stats_reset_all.disabled = !hasStats;'),
     'view switching, Stats transitions, and Timed ready screens keep focus on visible controls');
 assert(game.includes("document.getElementById('play_screen').hidden") &&
+    game.includes('if (ui.game.inert) return;') &&
+    game.includes('const unmodified = !event.ctrlKey && !event.metaKey && !event.altKey;') &&
+    game.includes("event.key === 'Home' || event.key === 'End'") &&
     game.includes("event.target.closest('.number')") &&
     game.includes('ui.workspace.contains(event.target)'),
-    'game shortcuts are scoped to visible puzzle controls');
+    'game shortcuts are scoped to visible puzzle controls, respect modifiers, and support Home/End navigation');
 assert(game.includes("ui.custom_min.setAttribute('aria-describedby', 'message')") &&
     game.includes("setAttribute('aria-describedby', 'custom_note message')"),
     'custom validation associates the explanation with invalid controls');

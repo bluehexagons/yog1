@@ -153,6 +153,27 @@ assert.strictEqual(hex('midnight', 'bg'), '000000',
     'Midnight uses true black for OLED backgrounds');
 assert.strictEqual(hex('midnight', 'game'), '000000',
     'Midnight keeps the primary game surface OLED black');
+assert(css.includes('body.high-contrast #problem .number.flipped { border-width: 3px; font-weight: bold; }'),
+    'High Contrast mode keeps selected numbers visually distinct without relying on fill tint');
+const lightHc = {
+    ink: '000000', paper: 'ffffff', selected: 'd6d6d6', hover: 'ebebeb',
+    muted: '333333', quiet: '222222', blue: '003b6f', green: '0f5c26',
+    red: '991f2c', warm: '7a3e1d'
+};
+const darkHc = {
+    ink: 'ffffff', paper: '000000', selected: '2a3644', hover: '202a36',
+    muted: 'ffffff', quiet: 'ffffff', blue: '8dceff', green: '76e098',
+    red: 'ff98a2', warm: 'ffc280'
+};
+for (const [label, palette] of [['light high-contrast', lightHc], ['dark high-contrast', darkHc]]) {
+    for (const key of ['ink', 'muted', 'quiet', 'blue', 'green', 'red', 'warm']) {
+        assert(contrast(palette[key], palette.paper) >= 7,
+            label + ' ' + key + ' meets WCAG AAA on primary surfaces');
+    }
+    assert(contrast(palette.ink, palette.selected) >= 7 &&
+        contrast(palette.ink, palette.hover) >= 7,
+    label + ' active and hover surfaces meet WCAG AAA');
+}
 assert(css.includes(':root:not([data-color-scheme])') &&
     !css.includes(':root:not([data-color-scheme="light"])'),
     'the browser preference only controls Automatic and cannot override explicit themes');
