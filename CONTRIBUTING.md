@@ -2,7 +2,7 @@
 
 Thanks for improving You Only Get 1s. The shipped game has no runtime
 dependencies. Use Node.js 24 from `.nvmrc` for development, then install tools
-with `npm ci`. Supported runtimes are Node.js 24.24.0+ within 24.x or 26.15.0+
+with `npm ci`. Supported runtimes are Node.js 24.24.0+ within 24.x or 26.15.1+
 within 26.x. Both are LTS lines and CI checks both. With nvm installed,
 `nvm install` and `nvm use` select the pin.
 
